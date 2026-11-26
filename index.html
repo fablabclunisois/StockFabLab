@@ -82,9 +82,24 @@
   form.edit input,form.edit select,form.edit textarea{padding:10px;border:1px solid var(--line);border-radius:8px;font-size:1rem;background:var(--bg);color:var(--text);width:100%}
   form.edit input[type=color]{padding:2px;height:42px}
   form.edit .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  form.edit .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
   form.edit .three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
   form.edit .check{display:flex;align-items:center;gap:8px;color:var(--text)}
   form.edit .check input{width:auto}
+  dialog{max-height:94vh;overflow:auto}
+  form.edit .field{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .opt{position:relative}
+  .opt input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .opt span{display:block;text-align:center;padding:11px;border:2px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;font-size:1rem;font-weight:600}
+  .opt input:checked + span{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .opt input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+  .stu-bar{padding:10px 16px 0}
+  .stu-bar .btn{width:100%}
+  .stu-actions{display:none;gap:6px;margin-top:8px;flex-wrap:wrap}
+  body.student .stu-actions{display:flex}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 12px;font-size:.85rem;cursor:pointer}
   .palettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
   .pal{display:flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--bg);color:var(--text);border-radius:12px;padding:8px;font-size:.85rem;cursor:pointer;text-align:left}
   .pal.sel{border-color:var(--accent)}
@@ -149,6 +164,7 @@ if(window.matchMedia){ const mq=matchMedia('(prefers-color-scheme: dark)');
     <label><input type="checkbox" id="onlyAvail"> Disponible</label>
   </div>
 </div>
+<div class="stu-bar" id="stuBar" hidden><button class="btn ghost" id="newRefBtn" type="button">+ Ajouter une bobine</button></div>
 <div class="count" id="count"></div>
 <main class="grid" id="list"></main>
 
@@ -168,9 +184,9 @@ if(window.matchMedia){ const mq=matchMedia('(prefers-color-scheme: dark)');
     <h2 id="dlgTitle">Article</h2>
     <label>Catégorie
       <select name="category">
-        <option value="filament">Filaments pour FDM</option>
-        <option value="resine">Résines pour Form 4</option>
-        <option value="plaque">Plaques découpe laser</option>
+        <option value="filament">Filament</option>
+        <option value="resine">Résine</option>
+        <option value="plaque">Plaque laser</option>
       </select>
     </label>
     <div class="two">
@@ -218,6 +234,65 @@ if(window.matchMedia){ const mq=matchMedia('(prefers-color-scheme: dark)');
     </div>
   </form>
 </dialog>
+<!-- Retrait / ajout de filament (étudiants) -->
+<dialog id="dlgMove">
+  <form class="edit" id="moveForm" autocomplete="off">
+    <h2 id="moveTitle">Retirer</h2>
+    <p class="help" id="moveItem"></p>
+    <label><span id="moveLabel">Quantité retirée (g)</span> <input name="amount" type="number" inputmode="decimal" min="1" max="5000" step="any" required></label>
+    <div class="chips" id="moveChips"></div>
+    <label>Ton nom <input name="name" required maxlength="40" placeholder="Prénom Nom"></label>
+    <label>Code <span id="moveCodeFor"></span> <input name="code" type="password" required autocomplete="off" placeholder="Code donné par le responsable"></label>
+    <p class="err" id="moveErr"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="moveCancel">Annuler</button>
+      <button class="btn" id="moveOk">Retirer</button>
+    </div>
+  </form>
+</dialog>
+<!-- Nouvelle référence (étudiants) : filament, résine ou plaque -->
+<dialog id="dlgNew">
+  <form class="edit" id="newForm" autocomplete="off">
+    <h2 id="newTitle">Ajouter une bobine</h2>
+    <p class="help" id="newHelp"></p>
+    <div class="two">
+      <label>Matériau <input name="material" list="newMaterials" required maxlength="40" id="newMat"></label>
+      <label data-cats="filament resine">Marque <input name="brand" maxlength="40" placeholder="eSun, Elegoo…"></label>
+    </div>
+    <div class="two">
+      <label>Nom de la couleur <input name="colorName" maxlength="40" id="newColorName" placeholder="Rouge, Noir charbon…"></label>
+      <label data-cats="plaque" id="newCn2" style="display:none">Couleur 2 (nom) <input name="colorName2" maxlength="40" placeholder="Blanc…"></label>
+    </div>
+    <div class="two">
+      <label>Pastille <input type="color" name="color" value="#888888"></label>
+      <label id="newColor2Wrap" style="display:none">Pastille 2 <input type="color" name="color2" value="#ffffff"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="bicolor"> Double couleur</label>
+    <div class="field" data-cats="filament">Diamètre du filament
+      <div class="opts" id="diaOpts">
+        <label class="opt"><input type="radio" name="diameter" value="1.75" required><span>1.75 mm</span></label>
+        <label class="opt"><input type="radio" name="diameter" value="2.85"><span>2.85 mm</span></label>
+      </div>
+    </div>
+    <div class="three" data-cats="plaque">
+      <label>Largeur (mm) <input name="width" type="number" inputmode="decimal" min="1" max="3000" step="any" required></label>
+      <label>Hauteur (mm) <input name="height" type="number" inputmode="decimal" min="1" max="3000" step="any" required></label>
+      <label>Épaisseur (mm) <input name="thickness" type="number" inputmode="decimal" min="0.1" max="50" step="any" required></label>
+    </div>
+    <div class="two">
+      <label data-cats="filament resine"><span id="newPackLbl">Poids d'une bobine (g)</span> <input name="pack" type="number" inputmode="decimal" min="1" max="5000" step="any" value="1000" required></label>
+      <label><span id="newCountLbl">Nombre de bobines ajoutées</span> <input name="count" type="number" inputmode="numeric" min="0" max="20" step="1" value="1" required></label>
+    </div>
+    <label>Ton nom <input name="sname" required maxlength="40" placeholder="Prénom Nom"></label>
+    <label>Code <span id="newCodeFor"></span> <input name="code" type="password" required autocomplete="off" placeholder="Code donné par le responsable"></label>
+    <p class="err" id="newErr"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="newCancel">Annuler</button>
+      <button class="btn" id="newOk">Ajouter</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="newMaterials"></datalist>
 <!-- Apparence -->
 <dialog id="dlgTheme">
   <form class="edit" method="dialog">
@@ -232,14 +307,27 @@ if(window.matchMedia){ const mq=matchMedia('(prefers-color-scheme: dark)');
 
 <script>
 const CATS = {
-  filament:{label:'Filaments pour FDM', unit:'g',   low:200, step:1000, full:1000},
-  resine:  {label:'Résines pour SLA',   unit:'mL',  low:250, step:1000, full:1000},
-  plaque:  {label:'Plaques pour découpe laser', unit:'pcs', low:2, step:1, full:10}
+  filament:{label:'Filaments', unit:'g',   low:200, step:1000, full:1000},
+  resine:  {label:'Résines',   unit:'mL',  low:250, step:1000, full:1000},
+  plaque:  {label:'Plaques laser', unit:'pcs', low:2, step:1, full:10}
 };
+// Textes du côté étudiant, par type (le relais n'ouvre que les types dont le code a été défini)
+const STU={
+  filament:{btn:'+ Ajouter une bobine',what:'du filament',title:'bobine',pk:'Poids d\'une bobine (g)',cnt:'Nombre de bobines ajoutées',max:5000,maxNew:20000,
+    help:'Si cette référence existe déjà (même matériau, marque, couleur et diamètre), la quantité est ajoutée à son stock. Sinon, une nouvelle référence est créée.',
+    mat:'PLA, PETG, ABS…',one:'1 bobine',half:'½ bobine'},
+  resine:{btn:'+ Ajouter un flacon',what:'de la résine',title:'flacon',pk:'Volume d\'un flacon (mL)',cnt:'Nombre de flacons ajoutés',max:5000,maxNew:20000,
+    help:'Si cette référence existe déjà (même matériau, marque et couleur), la quantité est ajoutée à son stock. Sinon, une nouvelle référence est créée.',
+    mat:'Standard, ABS-like, Flexible…',one:'1 flacon',half:'½ flacon'},
+  plaque:{btn:'+ Ajouter des plaques',what:'des plaques',title:'plaques',max:100,maxNew:500,
+    help:'Si cette référence existe déjà (même matériau, couleur et dimensions), le nombre de plaques est ajouté à son stock. Sinon, une nouvelle référence est créée.',
+    mat:'Contreplaqué, PMMA, MDF…'}
+};
+const canStu=cat=>!!(state.relay&&!state.admin&&state.open.includes(cat));
 const DRAFT_KEY='fablab-stock-draft';
 const CFG_KEY='fablab-gh';
 const state={data:{updated:'',items:[]},cat:'filament',q:'',material:'',extra:'',onlyAvail:false,
-  admin:false,dirty:false,editId:null,sha:null,cfg:null};
+  admin:false,dirty:false,editId:null,sha:null,cfg:null,relay:'',open:[],baseData:null,move:null,newCat:'filament'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2});
@@ -277,24 +365,81 @@ async function fetchRemote(cfg){
   return {data:JSON.parse(fromB64(j.content)),sha:j.sha};
 }
 
+/* ---------- fusion des modifications (gestionnaire + mouvements des étudiants) ---------- */
+const clone=o=>JSON.parse(JSON.stringify(o));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// base = stock au moment où le brouillon est parti ; local = brouillon ; remote = stock actuellement publié.
+// Ce que tu as modifié est conservé, ce que d'autres ont modifié (ex. retraits d'étudiants) est repris.
+function merge3(base,local,remote){
+  const bm=new Map(base.items.map(i=>[i.id,i])), lm=new Map(local.items.map(i=>[i.id,i]));
+  const out=[], seen=new Set();
+  for(const r of remote.items){
+    seen.add(r.id);
+    const b=bm.get(r.id), l=lm.get(r.id);
+    if(!b){ out.push(r); continue; }                                   // nouveau côté publié
+    if(!l){ if(!same(b,r)) out.push(r); continue; }                    // supprimé chez toi (sauf si modifié entre-temps)
+    if(same(b,l)) out.push(r);                                         // inchangé chez toi : version publiée
+    else if(same(b,r)) out.push(l);                                    // inchangé côté publié : ta version
+    else out.push({...l,quantity:Number(l.quantity)===Number(b.quantity)?r.quantity:l.quantity}); // les deux ont changé
+  }
+  for(const l of local.items){
+    if(seen.has(l.id)) continue;
+    if(!bm.has(l.id) || !same(bm.get(l.id),l)) out.push(l);            // ajouté (ou modifié) chez toi
+  }
+  return {...remote,items:out};
+}
+
 /* ---------- chargement ---------- */
+async function loadConfig(){
+  state.relay='';
+  try{
+    const r=await fetch('config.json?'+Date.now(),{cache:'no-store'});
+    if(r.ok){
+      const j=await r.json();
+      if(/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/.test(j.relayUrl||'')) state.relay=j.relayUrl;
+    }
+  }catch(e){}
+}
+// Stock à jour via le relais (sans attendre GitHub Pages) : affiché après le premier affichage rapide
+async function refreshFromRelay(){
+  if(!state.relay||state.admin) return;
+  try{
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),10000);
+    const r=await fetch(state.relay+'?action=stock&t='+Date.now(),{signal:ctl.signal});
+    clearTimeout(tm);
+    const j=await r.json();
+    if(j&&j.ok&&j.data&&Array.isArray(j.data.items)&&!state.admin){
+      state.data=j.data;
+      state.open=(Array.isArray(j.open)?j.open:['filament']).filter(k=>STU[k]);   // ancien relais : seuls les filaments
+      render();
+    }
+  }catch(e){}
+}
+
 async function load(){
-  state.cfg=getCfg(); state.admin=false; state.sha=null; state.dirty=false;
+  state.cfg=getCfg(); state.admin=false; state.sha=null; state.dirty=false; state.baseData=null; state.open=[];
+  await loadConfig();
   let remote=null;
   if(state.cfg&&state.cfg.token){
     try{ remote=await fetchRemote(state.cfg); }
     catch(e){ toast(errMsg(e)); }
   }
   if(remote){
-    state.data=remote.data; state.sha=remote.sha; state.admin=true;
+    state.data=remote.data; state.sha=remote.sha; state.admin=true; state.baseData=clone(remote.data);
     try{
       const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');
       if(d&&d.data){
-        if(d.base===remote.sha||confirm('Le stock publié a changé depuis tes dernières modifications locales.\n\nOK = garder tes modifications locales\nAnnuler = repartir de la version publiée')){
+        if(d.base===remote.sha){
+          state.data=d.data; state.dirty=true;
+        }else if(d.baseData){
+          state.data=merge3(d.baseData,d.data,remote.data); state.dirty=true;
+          toast('Le stock publié a changé entre-temps : tes modifications ont été fusionnées avec les nouveautés.');
+        }else if(confirm('Le stock publié a changé depuis tes dernières modifications locales.\n\nOK = garder tes modifications locales\nAnnuler = repartir de la version publiée')){
           state.data=d.data; state.dirty=true;
         }else{
           localStorage.removeItem(DRAFT_KEY);
         }
+        if(state.dirty) persistDraft();
       }
     }catch(e){}
   }else{
@@ -307,13 +452,32 @@ async function load(){
     }
   }
   document.body.classList.toggle('admin',state.admin);
+  document.body.classList.toggle('student',!!state.relay&&!state.admin);
   render();
+  refreshFromRelay();
 }
 
+function persistDraft(){
+  try{ localStorage.setItem(DRAFT_KEY,JSON.stringify({base:state.sha,baseData:state.baseData,data:state.data})); }catch(e){}
+}
 function saveDraft(){
-  state.dirty=true;
-  try{ localStorage.setItem(DRAFT_KEY,JSON.stringify({base:state.sha,data:state.data})); }catch(e){}
-  render();
+  state.dirty=true; persistDraft(); render();
+}
+
+async function putStock(){
+  const body={
+    message:'Mise à jour du stock',
+    content:toB64(JSON.stringify(state.data,null,2)+'\n'),
+    branch:state.cfg.branch||'main'
+  };
+  if(state.sha) body.sha=state.sha;
+  const r=await gh(state.cfg,'/contents/stock.json',{method:'PUT',body:JSON.stringify(body)});
+  if(r.status===409||r.status===422) return {conflict:true};
+  if(r.status===401) throw new Error('auth');
+  if(r.status===403||r.status===404) throw new Error('write');
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  return {sha:j.content.sha};
 }
 
 async function publish(){
@@ -321,21 +485,21 @@ async function publish(){
   const btn=$('publish'); btn.disabled=true; btn.textContent='Publication…';
   try{
     state.data.updated=new Date().toISOString();
-    const body={
-      message:'Mise à jour du stock',
-      content:toB64(JSON.stringify(state.data,null,2)+'\n'),
-      branch:state.cfg.branch||'main'
-    };
-    if(state.sha) body.sha=state.sha;
-    const r=await gh(state.cfg,'/contents/stock.json',{method:'PUT',body:JSON.stringify(body)});
-    if(r.status===409||r.status===422) throw new Error('conflit');
-    if(r.status===401) throw new Error('auth');
-    if(r.status===403||r.status===404) throw new Error('write');
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const j=await r.json();
-    state.sha=j.content.sha; state.dirty=false;
+    let res=await putStock();
+    let merged=false;
+    if(res.conflict){
+      // Le stock a été modifié entre-temps (ex. retrait d'un étudiant) : on fusionne puis on réessaie une fois
+      const remote=await fetchRemote(state.cfg);
+      state.data=merge3(state.baseData,state.data,remote.data);
+      state.baseData=clone(remote.data); state.sha=remote.sha;
+      state.data.updated=new Date().toISOString();
+      persistDraft(); merged=true;
+      res=await putStock();
+      if(res.conflict) throw new Error('conflit');
+    }
+    state.sha=res.sha; state.baseData=clone(state.data); state.dirty=false;
     try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
-    toast('Publié ✓ Visible par les étudiants dans environ 1 minute.');
+    toast(merged?'Publié ✓ Les mouvements enregistrés entre-temps ont été conservés.':'Publié ✓ Visible par les étudiants dans environ 1 minute.');
   }catch(e){
     toast('Échec de la publication : '+errMsg(e));
   }finally{
@@ -374,6 +538,8 @@ function render(){
   $('draft').classList.toggle('show',state.admin&&state.dirty);
   $('publish').disabled=!state.dirty;
   $('metaLeft').innerHTML=state.admin?'Connecté en gestionnaire':'<a href="#" id="loginLink">Connexion gestionnaire</a>';
+  $('stuBar').hidden=!canStu(state.cat);
+  if(canStu(state.cat)) $('newRefBtn').textContent=STU[state.cat].btn;
 
   const inCat=state.data.items.filter(i=>i.category===state.cat);
   const mats=[...new Set(inCat.map(i=>i.material).filter(Boolean))].sort();
@@ -429,6 +595,10 @@ function render(){
           <button class="small" data-act="edit" data-id="${esc(it.id)}">Modifier</button>
           <button class="small danger" data-act="del" data-id="${esc(it.id)}">Suppr.</button>
         </div>
+        ${canStu(it.category)?`<div class="stu-actions">
+          <button class="small" data-act="s-remove" data-id="${esc(it.id)}">− Retirer</button>
+          <button class="small" data-act="s-add" data-id="${esc(it.id)}">+ Ajouter</button>
+        </div>`:''}
       </div>
     </article>`;
   }).join('');
@@ -451,9 +621,13 @@ $('discardDraft').addEventListener('click',()=>{
 });
 
 $('list').addEventListener('click',e=>{
-  if(!state.admin) return;
   const b=e.target.closest('[data-act]'); if(!b) return;
   const it=state.data.items.find(i=>i.id===b.dataset.id); if(!it) return;
+  if(b.dataset.act==='s-remove'||b.dataset.act==='s-add'){
+    if(canStu(it.category)) openMove(it,b.dataset.act==='s-add'?'add':'remove');
+    return;
+  }
+  if(!state.admin) return;
   const step=packOf(it);
   if(b.dataset.act==='minus'){ it.quantity=Math.max(0,(Number(it.quantity)||0)-step); saveDraft(); }
   if(b.dataset.act==='plus'){ it.quantity=(Number(it.quantity)||0)+step; saveDraft(); }
@@ -511,6 +685,196 @@ ghForm.addEventListener('submit',async e=>{
     err.textContent=errMsg(ex); err.style.display='block';
   }finally{
     ok.disabled=false; ok.textContent='Se connecter';
+  }
+});
+
+/* ---------- retrait / ajout de filament par les étudiants (via le relais) ---------- */
+const STU_KEY='fablab-student';
+const getStu=()=>{
+  let o={}; try{o=JSON.parse(localStorage.getItem(STU_KEY))||{};}catch(e){}
+  if(typeof o.code==='string'){ o.codes={filament:o.code,...(o.codes||{})}; delete o.code; }   // ancienne version : un seul code (filament)
+  if(!o.codes||typeof o.codes!=='object') o.codes={};
+  return o;
+};
+const saveStu=(name,cat,code)=>{ try{ const o=getStu(); o.name=name; o.codes[cat]=code; localStorage.setItem(STU_KEY,JSON.stringify({name:o.name,codes:o.codes})); }catch(e){} };
+// Un code refusé n'est plus proposé la fois suivante
+const forgetCode=cat=>{ try{ const o=getStu(); delete o.codes[cat]; localStorage.setItem(STU_KEY,JSON.stringify({name:o.name,codes:o.codes})); }catch(e){} };
+const moveForm=$('moveForm');
+function openMove(it,type){
+  const cat=it.category, cs=CATS[cat], st=STU[cat], u=cs.unit;
+  state.move={id:it.id,type,cat};
+  const s=getStu(), pack=packOf(it), q=Number(it.quantity)||0;
+  $('moveTitle').textContent=(type==='add'?'Ajouter ':'Retirer ')+(cat==='plaque'?'des plaques':st.what);
+  $('moveLabel').textContent=(type==='add'?'Quantité ajoutée (':'Quantité retirée (')+u+')';
+  $('moveCodeFor').textContent='('+cs.label.toLowerCase()+')';
+  moveForm.amount.max=st.max; moveForm.amount.step=cat==='plaque'?'1':'any'; moveForm.amount.inputMode=cat==='plaque'?'numeric':'decimal';
+  $('moveOk').textContent=type==='add'?'Ajouter':'Retirer';
+  $('moveItem').textContent=[it.material,it.colorName,it.name,it.diameter&&('Ø '+fmt(it.diameter)+' mm'),dimsText(it)].filter(Boolean).join(' · ')+' — actuellement '+fmt(q)+' '+u;
+  const chips=[];
+  if(cat==='plaque'){
+    [1,2,5].forEach(v=>{ if(type==='add'||v<=q) chips.push([v,v+(v>1?' plaques':' plaque')]); });
+    if(type==='remove'&&q>5) chips.push([q,'Tout · '+fmt(q)]);
+  }else{
+    if(type==='add'||pack<=q) chips.push([pack,st.one+' · '+fmt(pack)+' '+u]);
+    if(type==='add'||pack/2<=q) chips.push([pack/2,st.half+' · '+fmt(pack/2)+' '+u]);
+    if(type==='remove'&&q>0&&q!==pack&&q!==pack/2) chips.push([q,'Tout · '+fmt(q)+' '+u]);
+  }
+  $('moveChips').innerHTML=chips.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');
+  moveForm.reset();
+  moveForm.name.value=s.name||''; moveForm.code.value=s.codes[cat]||'';
+  $('moveErr').style.display='none';
+  $('moveOk').disabled=false;
+  $('dlgMove').showModal();
+  moveForm.amount.focus();
+}
+$('moveChips').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(b) moveForm.amount.value=b.dataset.v; });
+$('moveCancel').addEventListener('click',()=>$('dlgMove').close());
+const MOVE_ERR={
+  code:'Code incorrect.',
+  bloque:'Trop d\'essais avec un code incorrect. Réessaie dans 10 minutes ou préviens le responsable.',
+  montant:'Quantité invalide.',
+  introuvable:'Cet article n\'existe plus. Recharge la page.',
+  interdit:'Ce code ne permet pas de modifier cet article.',
+  ferme:'Ce type de matériau n\'est pas encore ouvert aux modifications. Préviens le responsable.',
+  occupe:'Le serveur est occupé, réessaie dans quelques secondes.',
+  plein:'Le nombre maximal de références est atteint. Préviens le responsable.',
+  donnees:'Informations invalides : vérifie les champs.',
+  reseau:'Pas de réponse du serveur. Vérifie la quantité affichée avant de réessayer : l\'opération a peut-être été enregistrée.',
+  _:'Le service est momentanément indisponible. Préviens le responsable.'
+};
+moveForm.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const m=state.move; if(!m) return;
+  const amount=Number(moveForm.amount.value), name=moveForm.name.value.trim(), code=moveForm.code.value;
+  const err=$('moveErr'), ok=$('moveOk');
+  const fail=t=>{ err.textContent=t; err.style.display='block'; };
+  const mcat=m.cat, mu=CATS[mcat].unit;
+  if(!(amount>0&&amount<=STU[mcat].max)) return fail('Quantité invalide (entre 1 et '+fmt(STU[mcat].max)+' '+mu+').');
+  if(mcat==='plaque'&&amount%1!==0) return fail('Indique un nombre entier de plaques.');
+  if(!name) return fail('Indique ton nom.');
+  ok.disabled=true; const label=ok.textContent; ok.textContent='Envoi…'; err.style.display='none';
+  let res;
+  try{
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),30000);
+    const r=await fetch(state.relay,{method:'POST',body:JSON.stringify({action:'move',category:mcat,id:m.id,type:m.type,amount,name,code}),signal:ctl.signal});
+    clearTimeout(tm);
+    res=await r.json();
+  }catch(ex){ res={ok:false,error:'reseau'}; }
+  ok.disabled=false; ok.textContent=label;
+  const it=state.data.items.find(i=>i.id===m.id);
+  if(res&&res.ok){
+    if(it) it.quantity=res.quantity;
+    if(res.updated) state.data.updated=res.updated;
+    saveStu(name,mcat,code);
+    $('dlgMove').close(); render();
+    toast((m.type==='add'?'Ajouté : +':'Retiré : −')+fmt(amount)+' '+mu+'. Merci !');
+  }else{
+    if(res&&res.error==='insuffisant'){
+      if(it){ it.quantity=res.quantity; render(); }
+      return fail('Il ne reste que '+fmt(res.quantity)+' '+mu+' en stock pour cet article.');
+    }
+    if(res&&res.error==='code') forgetCode(mcat);
+    fail(MOVE_ERR[res&&res.error]||MOVE_ERR._);
+    if(res&&(res.error==='reseau'||res.error==='ferme')) refreshFromRelay();
+  }
+});
+
+/* ---------- nouvelle référence (étudiants, via le relais) : filament, résine ou plaque ---------- */
+const newForm=$('newForm');
+function openNew(){
+  const cat=state.cat; if(!canStu(cat)) return;
+  state.newCat=cat;
+  const s=getStu(), st=STU[cat], cs=CATS[cat];
+  newForm.reset();
+  // champs propres à chaque type : masqués et désactivés (donc non contrôlés) pour les autres
+  document.querySelectorAll('#newForm [data-cats]').forEach(el=>{
+    const on=el.dataset.cats.split(' ').includes(cat);
+    el.style.display=on?'':'none';
+    el.querySelectorAll('input').forEach(i=>{ i.disabled=!on; });
+  });
+  $('newColor2Wrap').style.display='none'; $('newCn2').style.display='none';
+  $('newCn2').querySelectorAll('input').forEach(i=>{ i.disabled=true; });
+  newForm.querySelectorAll('input[name=diameter]').forEach(r=>{ r.required=cat==='filament'; });
+  newForm.colorName.required=cat==='filament';
+  $('newTitle').textContent=st.btn.replace('+ ','');
+  $('newHelp').textContent=st.help;
+  newForm.material.placeholder=st.mat;
+  $('newCodeFor').textContent='('+cs.label.toLowerCase()+')';
+  if(cat==='plaque'){
+    $('newCountLbl').textContent='Nombre de plaques ajoutées';
+    newForm.count.max=st.maxNew; newForm.count.value=1;
+  }else{
+    $('newPackLbl').textContent=st.pk; $('newCountLbl').textContent=st.cnt;
+    newForm.count.max=20; newForm.count.value=1; newForm.pack.value=1000;
+  }
+  $('newMaterials').innerHTML=[...new Set(state.data.items.filter(i=>i.category===cat).map(i=>i.material).filter(Boolean))].sort().map(m=>`<option value="${esc(m)}">`).join('');
+  newForm.sname.value=s.name||''; newForm.code.value=s.codes[cat]||'';
+  $('newErr').style.display='none'; $('newOk').disabled=false;
+  $('dlgNew').showModal();
+  newForm.material.focus();
+}
+$('newRefBtn').addEventListener('click',openNew);
+$('newCancel').addEventListener('click',()=>$('dlgNew').close());
+newForm.bicolor.addEventListener('change',()=>{
+  const on=newForm.bicolor.checked;
+  $('newColor2Wrap').style.display=on?'grid':'none';
+  if(state.newCat==='plaque') $('newCn2').style.display=on?'grid':'none';
+  $('newCn2').querySelectorAll('input').forEach(i=>{ i.disabled=!(on&&state.newCat==='plaque'); });
+});
+newForm.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const cat=state.newCat, st=STU[cat], u=CATS[cat].unit;
+  const f=newForm, err=$('newErr'), ok=$('newOk');
+  const fail=t=>{ err.textContent=t; err.style.display='block'; };
+  const n=Number(f.count.value), sname=f.sname.value.trim(), code=f.code.value;
+  const body={action:'create',category:cat,material:f.material.value.trim(),colorName:f.colorName.value.trim(),
+    color:f.color.value,color2:f.bicolor.checked?f.color2.value:undefined,name:sname,code};
+  let quantity;
+  if(!sname) return fail('Indique ton nom.');
+  if(cat==='plaque'){
+    quantity=n;
+    Object.assign(body,{width:Number(f.width.value),height:Number(f.height.value),thickness:Number(f.thickness.value),
+      colorName2:f.bicolor.checked?f.colorName2.value.trim():undefined});
+    if(!(n>=0&&n%1===0&&n<=st.maxNew)) return fail('Indique un nombre entier de plaques (500 maximum).');
+  }else{
+    const pack=Number(f.pack.value);
+    quantity=Math.round(pack*n*10)/10;
+    Object.assign(body,{brand:f.brand.value.trim(),pack});
+    if(cat==='filament'){
+      const dia=Number(f.diameter.value);
+      if(dia!==1.75&&dia!==2.85) return fail('Choisis le diamètre : 1.75 ou 2.85 mm.');
+      body.diameter=dia;
+    }
+    if(!(pack>0&&pack<=5000)) return fail('Contenance invalide (entre 1 et 5 000 '+u+').');
+    if(!(n>=0&&quantity<=st.maxNew)) return fail('Quantité invalide ('+fmt(st.maxNew)+' '+u+' maximum au total).');
+  }
+  body.quantity=quantity;
+  ok.disabled=true; const label=ok.textContent; ok.textContent='Envoi…'; err.style.display='none';
+  let res;
+  try{
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),30000);
+    const r=await fetch(state.relay,{method:'POST',signal:ctl.signal,body:JSON.stringify(body)});
+    clearTimeout(tm);
+    res=await r.json();
+  }catch(ex){ res={ok:false,error:'reseau'}; }
+  ok.disabled=false; ok.textContent=label;
+  if(res&&res.ok&&res.item){
+    const ex=state.data.items.find(i=>i.id===res.item.id);
+    if(ex) ex.quantity=res.item.quantity; else state.data.items.push(res.item);
+    if(res.updated) state.data.updated=res.updated;
+    saveStu(sname,cat,code);
+    $('dlgNew').close();
+    state.cat=cat; state.material=''; state.extra=''; state.q=''; $('q').value='';
+    render();
+    const nm=[res.item.material,res.item.colorName].filter(Boolean).join(' · ');
+    toast(res.merged
+      ? (res.added>0?'Cette référence existait déjà ('+nm+') : +'+fmt(res.added)+' '+u+' ajoutés, total '+fmt(res.quantity)+' '+u+'. Merci !':'Cette référence existait déjà ('+nm+') : rien à ajouter.')
+      : 'Nouvelle référence ajoutée : '+nm+'. Merci !');
+    const b=document.querySelector('[data-act=s-add][data-id="'+res.item.id+'"]'); if(b) b.scrollIntoView({block:'center'});
+  }else{
+    if(res&&res.error==='code') forgetCode(cat);
+    fail(MOVE_ERR[res&&res.error]||MOVE_ERR._);
+    if(res&&(res.error==='reseau'||res.error==='ferme')) refreshFromRelay();
   }
 });
 
